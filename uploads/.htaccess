@@ -1,0 +1,5 @@
+# Block PHP execution inside the uploads folder
+<FilesMatch "\.(php|phtml|phar|inc)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes

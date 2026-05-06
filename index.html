@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a3a6c">
+<title>MIRO KEMAMAN — Attendance</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<!-- Bootstrap + icons + custom theme -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+<link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- ========== CONNECTION STATUS BAR ========== -->
+<div id="netStatus" class="net-bar net-online">
+  <i class="bi bi-wifi"></i> <span id="netLabel">Online</span>
+  <span id="queueBadge" class="badge bg-warning text-dark ms-2 d-none">0 pending</span>
+</div>
+
+<div class="app-wrap">
+
+  <!-- ========== BRAND HEADER (login screen only) ========== -->
+  <div id="brandHeader" class="brand-header">
+    <img src="icons/icon-192.png" alt="logo">
+    <h1>MIRO KEMAMAN</h1>
+    <small>Staff Attendance</small>
+  </div>
+
+  <!-- ========== LOGIN SCREEN ========== -->
+  <section id="screenLogin" class="card">
+    <div class="card-body">
+      <div class="card-title mb-2">Sign In</div>
+      <div class="mb-3">
+        <label class="form-label small text-muted">Staff ID</label>
+        <input id="inpStaffId" type="text" inputmode="numeric"
+               class="form-control form-control-lg text-center"
+               placeholder="e.g. 1001" autocomplete="off">
+      </div>
+      <button id="btnLogin" class="btn btn-primary btn-lg w-100">
+        Continue <i class="bi bi-arrow-right ms-1"></i>
+      </button>
+      <div id="loginErr" class="alert alert-danger small mt-3 d-none"></div>
+    </div>
+  </section>
+
+  <!-- ========== CLOCK / HOME SCREEN ========== -->
+  <section id="screenClock" class="d-none">
+
+    <!-- Greeting card -->
+    <div class="greet-card">
+      <div class="greet-hello">Welcome back</div>
+      <div class="greet-name"  id="lblStaffName">—</div>
+      <div class="greet-id">Staff ID: <span id="lblStaffId">—</span></div>
+      <div class="greet-clock" id="liveClock">--:--:--</div>
+      <div class="greet-date"  id="liveDate">—</div>
+    </div>
+
+    <!-- APPLY LEAVE primary action -->
+    <button id="btnOpenLeave" class="apply-leave-btn mb-3">
+      <span class="icon"><i class="bi bi-calendar-plus"></i></span>
+      <span>
+        <span class="label">APPLY LEAVE</span><br>
+        <span class="sublabel">Annual · Emergency · Sick · Hospitalisation</span>
+      </span>
+      <i class="bi bi-chevron-right chev"></i>
+    </button>
+
+    <!-- Leave balance pills -->
+    <div class="balance-row mb-3">
+      <div class="bal-pill annual">
+        <div class="num" id="balAnnual">—</div>
+        <div class="of">of <span id="balAnnualTotal">—</span></div>
+        <div class="lbl">Annual</div>
+      </div>
+      <div class="bal-pill sick">
+        <div class="num" id="balSick">—</div>
+        <div class="of">of <span id="balSickTotal">—</span></div>
+        <div class="lbl">Sick</div>
+      </div>
+      <div class="bal-pill hosp">
+        <div class="num" id="balHosp">—</div>
+        <div class="of">of <span id="balHospTotal">—</span></div>
+        <div class="lbl">Hospital</div>
+      </div>
+    </div>
+
+    <!-- Supervisor approve (visible only if is_supervisor=1) -->
+    <div id="rowSupervisor" class="d-none mb-3">
+      <button id="btnOpenApprovals" class="supervisor-btn">
+        <span class="icon"><i class="bi bi-check2-circle"></i></span>
+        <span class="text-start">
+          Approve Leave<br>
+          <span style="font-weight:400; font-size:0.78rem; opacity:0.85;">Pending requests from your team</span>
+        </span>
+        <span id="approvalsBadge" class="badge-pending d-none">0</span>
+      </button>
+    </div>
+
+    <div class="section-title">Clock In / Out</div>
+
+    <!-- Camera -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="card-title mb-0"><i class="bi bi-camera"></i> Selfie</div>
+          <span class="badge" style="background:var(--info-soft); color:var(--info); font-weight:600;">Auto-capture</span>
+        </div>
+        <div class="camera-box">
+          <video id="camVideo" autoplay playsinline muted></video>
+          <img id="camPreview" class="d-none" alt="preview">
+          <canvas id="camCanvas" class="d-none"></canvas>
+          <div id="camFlash" class="cam-flash"></div>
+        </div>
+        <div class="text-center mt-2 small text-muted">
+          The selfie is taken automatically when you tap <strong>CLOCK IN</strong> or <strong>CLOCK OUT</strong>.
+        </div>
+      </div>
+    </div>
+
+    <!-- GPS -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="card-title"><i class="bi bi-geo-alt"></i> Location</div>
+        <div id="gpsBox" class="location-pill detecting">
+          <i class="bi bi-hourglass-split"></i> Detecting location...
+        </div>
+      </div>
+    </div>
+
+    <!-- Remarks -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="card-title"><i class="bi bi-chat-left-text"></i> Remarks <span style="text-transform:none; color:var(--ink-3); font-weight:500;">(optional)</span></div>
+        <textarea id="inpRemarks" rows="2" class="form-control"
+                  placeholder="e.g. Site visit, meeting at HQ..."></textarea>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="action-grid mb-3">
+      <button id="btnIn" class="action-btn in" disabled>
+        <i class="bi bi-box-arrow-in-right"></i>
+        CLOCK IN
+      </button>
+      <button id="btnOut" class="action-btn out" disabled>
+        <i class="bi bi-box-arrow-right"></i>
+        CLOCK OUT
+      </button>
+    </div>
+
+    <button id="btnLogout" class="btn btn-link w-100 small">
+      <i class="bi bi-box-arrow-left"></i> Sign out
+    </button>
+  </section>
+
+  <!-- ========== LEAVE APPLICATION SCREEN ========== -->
+  <section id="screenLeave" class="d-none">
+    <div class="d-flex justify-content-between align-items-center my-3">
+      <button id="btnBackFromLeave" class="btn btn-link p-0">
+        <i class="bi bi-arrow-left"></i> Back
+      </button>
+      <h6 class="mb-0 fw-bold">APPLY LEAVE</h6>
+      <span></span>
+    </div>
+
+    <!-- Balance summary -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="card-title"><i class="bi bi-wallet2"></i> My Balance (<span id="lblBalYear">—</span>)</div>
+        <div id="balBox" class="row g-2 small">
+          <div class="col-12 text-muted">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Apply form -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="card-title"><i class="bi bi-pencil-square"></i> New Application</div>
+
+        <div class="mb-2">
+          <label class="form-label small mb-1">Leave Type</label>
+          <select id="lvType" class="form-select">
+            <option value="ANNUAL">Annual Leave</option>
+            <option value="EMERGENCY">Emergency Leave (deducts annual)</option>
+            <option value="SICK">Sick Leave (MC required)</option>
+            <option value="HOSPITALISATION">Hospitalisation Leave</option>
+          </select>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small mb-1">Day Type</label>
+          <select id="lvDayType" class="form-select">
+            <option value="FULL">Full Day(s)</option>
+            <option value="AM">Half Day - Morning</option>
+            <option value="PM">Half Day - Afternoon</option>
+          </select>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small mb-1">Start</label>
+            <input type="date" id="lvStart" class="form-control">
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">End</label>
+            <input type="date" id="lvEnd" class="form-control">
+          </div>
+        </div>
+        <div class="mb-2 small text-muted">Total: <strong id="lvDaysCalc">0</strong> day(s)</div>
+
+        <div id="lvMcBox" class="mb-2 d-none">
+          <label class="form-label small mb-1">
+            Medical Certificate <span class="text-danger">*</span>
+          </label>
+          <input type="file" id="lvMc" class="form-control" accept="image/*,application/pdf">
+          <small class="text-muted">Image or PDF, max 5 MB.</small>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small mb-1">Reason</label>
+          <textarea id="lvReason" rows="2" class="form-control"
+                    placeholder="Brief reason for leave..."></textarea>
+        </div>
+
+        <button id="btnSubmitLeave" class="btn btn-primary w-100">
+          <i class="bi bi-send"></i> Submit Application
+        </button>
+
+        <div id="lvErr" class="alert alert-danger small mt-2 d-none"></div>
+        <div id="lvOk"  class="alert alert-success small mt-2 d-none"></div>
+      </div>
+    </div>
+
+    <!-- My applications -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-clock-history"></i> My Applications</span>
+        <button id="btnRefreshLeaves" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
+      <div id="myLeaveList" class="list-group list-group-flush">
+        <div class="list-group-item text-muted small text-center">Loading...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== APPROVALS SCREEN (supervisors only) ========== -->
+  <section id="screenApprovals" class="d-none">
+    <div class="d-flex justify-content-between align-items-center my-3">
+      <button id="btnBackFromApprovals" class="btn btn-link p-0">
+        <i class="bi bi-arrow-left"></i> Back
+      </button>
+      <h6 class="mb-0 fw-bold">LEAVE APPROVALS</h6>
+      <span></span>
+    </div>
+
+    <!-- PIN unlock card -->
+    <div id="pinCard" class="card mb-3">
+      <div class="card-body text-center">
+        <i class="bi bi-shield-lock display-6" style="color:var(--brand);"></i>
+        <h6 class="mt-2 mb-1 fw-bold">Supervisor PIN required</h6>
+        <p class="text-muted small mb-3">
+          Enter your 6-digit PIN to view and approve leave requests.
+        </p>
+        <input id="inpSupPin" type="password" inputmode="numeric" maxlength="10"
+               class="form-control form-control-lg text-center mb-2"
+               placeholder="••••••" autocomplete="off">
+        <button id="btnUnlockApprovals" class="btn btn-primary w-100">
+          <i class="bi bi-unlock"></i> Unlock
+        </button>
+        <div id="pinErr" class="alert alert-danger small mt-2 d-none"></div>
+      </div>
+    </div>
+
+    <!-- Tabs + list -->
+    <div id="approvalsArea" class="d-none">
+      <ul class="nav nav-pills nav-fill mb-3 tab-pills">
+        <li class="nav-item">
+          <a id="tab_pending"  href="#" class="nav-link active">
+            <i class="bi bi-hourglass-split"></i> Pending
+          </a>
+        </li>
+        <li class="nav-item">
+          <a id="tab_upcoming" href="#" class="nav-link">
+            <i class="bi bi-calendar-event"></i> Upcoming
+          </a>
+        </li>
+        <li class="nav-item">
+          <a id="tab_history"  href="#" class="nav-link">
+            <i class="bi bi-clock-history"></i> History
+          </a>
+        </li>
+      </ul>
+
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <small class="text-muted">
+          <span id="apvCount">0</span> record(s)
+        </small>
+        <button id="btnRefreshApprovals" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+      </div>
+      <div id="apvList"></div>
+    </div>
+  </section>
+
+  <!-- ========== RESULT MODAL ========== -->
+  <div id="resultModal" class="result-overlay d-none">
+    <div class="result-card">
+      <div id="resultIcon" class="display-1" style="color:var(--success);">
+        <i class="bi bi-check-circle-fill"></i>
+      </div>
+      <h4 id="resultTitle" class="mt-2 fw-bold">Clocked In</h4>
+      <p id="resultMsg" class="text-muted mb-3">Have a productive day!</p>
+      <button class="btn btn-primary px-4" onclick="closeResult()">OK</button>
+    </div>
+  </div>
+
+  <footer class="text-center text-muted small my-4">
+    &copy; <span id="footYear"></span> MIRO KEMAMAN &middot; v1.0
+  </footer>
+</div>
+
+<!-- App scripts -->
+<script src="assets/js/offline-store.js"></script>
+<script src="assets/js/geolocation.js"></script>
+<script src="assets/js/camera.js"></script>
+<script src="assets/js/leave.js"></script>
+<script src="assets/js/approvals.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
